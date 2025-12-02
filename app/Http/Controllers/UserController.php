@@ -7,13 +7,14 @@ use App\Models\School;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('role:SuperAdmin,AdminMonitor,SchoolAdmin')->only(['profile', 'resetPassword']);
+        $this->middleware('role:SuperAdmin,AdminMonitor,Pengawas,SchoolAdmin')->only(['profile', 'resetPassword']);
     }
 
     /**
@@ -53,7 +54,7 @@ class UserController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'phone' => 'required|max:13',
             'password' => 'required|string|min:8|confirmed',
-            'role' => 'required|in:SuperAdmin,AdminMonitor,SchoolAdmin',
+            'role' => 'required|in:SuperAdmin,AdminMonitor,Pengawas,SchoolAdmin',
             'school_id' => 'required_if:role,SchoolAdmin|exists:schools,id|nullable',
         ], [
             'name.required' => 'Nama pengguna wajib diisi',
@@ -100,7 +101,7 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email,' . $user->id . '|nullable',
             'phone' => 'required|max:13',
-            'role' => 'required|in:SuperAdmin,AdminMonitor,SchoolAdmin',
+            'role' => 'required|in:SuperAdmin,AdminMonitor,Pengawas,SchoolAdmin',
             'school_id' => 'required_if:role,SchoolAdmin|exists:schools,id|nullable',
             'password' => 'nullable|string|min:8|confirmed',
         ], [
@@ -175,6 +176,8 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email,' . $user->id . '|nullable',
             'phone' => 'required|max:13',
+            'address' => 'nullable|string',
+            'logo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ], [
             'name.required' => 'Nama pengguna wajib diisi',
             'email.required' => 'Email pengguna wajib diisi',
@@ -182,6 +185,8 @@ class UserController extends Controller
             'email.unique' => 'Email pengguna sudah digunakan',
             'phone.required' => 'Telepon wajib diisi',
             'phone.max' => 'Telepon pengguna maksimal 13 angka',
+            'logo.image' => 'Logo sekolah harus berupa gambar',
+            'logo.max' => 'Logo sekolah maksimal 2 MB',
         ]);
 
         $user->update([
@@ -189,6 +194,33 @@ class UserController extends Controller
             'email' => $request->email,
             'phone' => $request->phone,
         ]);
+
+        if ($request->school_id) {
+            $school = School::find($request->school_id);
+            if ($request->hasFile('logo')) {
+                if ($school->logo && file_exists(public_path($school->logo))) {
+                    unlink(public_path($school->logo));
+                }
+                $logoFile = $request->file('logo');
+                $filename = Str::random(40) . '.' . $logoFile->getClientOriginalExtension();
+                $logoFile->move(public_path('images/schools'), $filename);
+                $logoPath = 'images/schools/' . $filename;
+            } else {
+                $logoPath = $school->logo;
+            }
+
+            $school->update([
+                'name' => $request->name,
+                'email' => $request->email,
+                'phone' => $request->phone,
+                'city' => $request->city,
+                'address' => $request->address,
+                'logo' => $logoPath,
+                'kepsek' => $request->kepsek,
+                'bendahara' => $request->bendahara,
+                'dikdasmen' => $request->dikdasmen,
+            ]);
+        }
 
         return back()->with('success', 'Profil berhasil diperbarui.');
     }

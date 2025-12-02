@@ -108,6 +108,7 @@
                                                     <label for="role" class="form-label">Role</label>
                                                     <select class="form-select @error('role') is-invalid @enderror" id="role" name="role">
                                                         <option value="SuperAdmin" {{ old('role') === 'SuperAdmin' ? 'selected' : '' }}>Super Admin</option>
+                                                        <option value="Pengawas" {{ old('role') === 'Pengawas' ? 'selected' : '' }}>Pengawas</option>
                                                         <option value="AdminMonitor" {{ old('role') === 'AdminMonitor' ? 'selected' : '' }}>Admin Monitor</option>
                                                         <option value="SchoolAdmin" {{ old('role') === 'SchoolAdmin' ? 'selected' : '' }}>Admin Sekolah</option>
                                                     </select>
@@ -169,17 +170,20 @@
 
 	</div>
 	<!-- App body ends -->
-
-    <script>
-        document.getElementById('role').addEventListener('change', function() {
-            const schoolIdContainer = document.getElementById('school_id_container');
-            schoolIdContainer.style.display = this.value === 'SchoolAdmin' ? 'block' : 'none';
-        });
-        // Trigger change event on page load
-        document.getElementById('role').dispatchEvent(new Event('change'));
-    </script>
 @endsection
 @section('js')
+    <script>
+        $(document).ready(function () {
+            // Attach event handler to Select2 element
+            $('#role').on('change', function () {
+                const schoolIdContainer = document.getElementById('school_id_container');
+                schoolIdContainer.style.display = this.value === 'SchoolAdmin' ? 'block' : 'none';
+            });
+
+            // Trigger change on page load
+            $('#role').trigger('change');
+        });
+    </script>
 	<script>
 		$(document).ready(function() {
 			$('#role').select2();

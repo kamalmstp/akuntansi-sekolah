@@ -1,10 +1,8 @@
 @extends('layouts.app')
 
 @section('content')
-    <!-- App hero header starts -->
-	<div class="app-hero-header d-flex align-items-start">
+    <div class="app-hero-header d-flex align-items-start">
 
-        <!-- Breadcrumb start -->
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
                 <i class="bi bi-pie-chart lh-1"></i>
@@ -12,17 +10,13 @@
             </li>
             <li class="breadcrumb-item" aria-current="page">Laporan Buku Besar</li>
         </ol>
-        <!-- Breadcrumb end -->
     </div>
-    <!-- App Hero header ends -->
 
-    <!-- App body starts -->
     <div class="app-body">
         <div class="row gx-3">
             <div class="col-xl-12">
                 <div class="card">
                     <div class="card-body">
-                        <!-- Row start -->
                         <form method="GET" class="mb-4">
                             <div class="row gx-3">
                                 @if(auth()->user()->role !== 'SchoolAdmin')
@@ -38,24 +32,24 @@
                                     </div>
                                 @endif
                                 <div class="col-xl-4 col-md-6 col-12">
-									<div class="mb-3">
-										<label for="accountType" class="form-label">Tipe Akun</label>
-										<select name="account_type" class="form-select" id="accountType">
-											<option value="">Pilih Tipe Akun</option>
-											@foreach (\App\Models\Account::whereNull('parent_id')->pluck('name', 'id') as $key => $type)
-												<option value="{{ $type }}" {{ $accountType == $type ? 'selected' : '' }}>{{ $type }}</option>
-											@endforeach
-										</select>
-									</div>
-								</div>
-								<div class="col-xl-4 col-md-6 col-12">
-									<div class="mb-3">
-										<label for="accountParent" class="form-label">Akun</label>
-										<select name="account" class="form-select" id="accountParent">
-											<option value="">Pilih Akun</option>
-										</select>
-									</div>
-								</div>
+                                    <div class="mb-3">
+                                        <label for="accountType" class="form-label">Tipe Akun</label>
+                                        <select name="account_type" class="form-select" id="accountType">
+                                            <option value="">Pilih Tipe Akun</option>
+                                            @foreach (\App\Models\Account::whereNull('parent_id')->pluck('name', 'id') as $key => $type)
+                                                <option value="{{ $type }}" {{ $accountType == $type ? 'selected' : '' }}>{{ $type }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-xl-4 col-md-6 col-12">
+                                    <div class="mb-3">
+                                        <label for="accountParent" class="form-label">Akun</label>
+                                        <select name="account" class="form-select" id="accountParent">
+                                            <option value="">Pilih Akun</option>
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
                             <div class="row gx-3">
                                 <div class="col-xl-4 col-md-6 col-12">
@@ -75,7 +69,17 @@
                                 <div class="col-xl-4 col-md-6 col-12">
                                     <button type="submit" class="btn btn-primary">Tampilkan</button>
                                     <a href="{{ auth()->user()->role != 'SchoolAdmin' ? route('reports.ledger') : route('school-reports.ledger', $school) }}" class="btn btn-danger">Reset</a>
-                                    <a href="{{ route('ledger', array_merge(['school' => $school ? $school->id : request()->query('school_id')], request()->except('school_id'), ['export' => 'excel'])) }}" class="btn btn-success">Export Excel</a>
+                                    @php
+                                        $currentParams = request()->all();
+                                        $pdfRouteName = auth()->user()->role != 'SchoolAdmin' ? 'reports.ledger' : 'school-reports.ledger';
+                                        $routeParams = auth()->user()->role == 'SchoolAdmin' && $school ? ['school' => $school->id] : [];
+                                        
+                                        $pdfUrl = route($pdfRouteName, $routeParams + $currentParams + ['export' => 'pdf']);
+                                    @endphp
+
+                                    <a href="{{ $pdfUrl }}" class="btn btn-success" target="_blank">
+                                        <i class="fas fa-file-pdf"></i> Cetak PDF
+                                    </a>
                                 </div>
                             </div>
                         </form>
@@ -84,7 +88,6 @@
             </div>
         </div>
 
-        <!-- Row start -->
         <div class="row gx-3">
             <div class="col-xl-12">
                 @if(count($accounts) > 0)
@@ -99,11 +102,10 @@
                     <div class="card">
                         <div class="card-header fw-bold">{{ $item['account']->code }} - {{ $item['account']->name }}</div>
                         <div class="card-body">
-                            <!-- Row start -->
                             <div class="row gx-3">
                                 <div class="col-12">
                                     <div class="table-responsive">
-                                        <table class="table table-striped">
+                                        <table id="ledgerTable_{{ $item['account']->id }}" class="table table-striped" style="width: 100%;">
                                             <thead>
                                                 <tr>
                                                     <th scope="col">Tanggal</th>
@@ -113,181 +115,219 @@
                                                     <th scope="col" class="text-end">Saldo</th>
                                                     <th class="text-center">Detail</th>
                                                 </tr>
+                                                <tr>
+                                                    <th colspan="4" class="text-start">Saldo Awal</th>
+                                                    <th class="text-end">{{ number_format($item['opening_balance'], 0, ',', '.') }}</th>
+                                                    <th></th> 
+                                                </tr>
                                             </thead>
                                             <tbody>
-                                                <tr>
-                                                    <td colspan="4">Saldo Awal</td>
-                                                    <td class="text-end">{{ number_format($item['opening_balance'], 0, ',', '.') }}</td>
-                                                    <td></td>
-                                                </tr>
                                                 @php $runningBalance = $item['opening_balance']; @endphp
                                                 @foreach($item['transactions'] as $trans)
                                                     @php $runningBalance += $trans['balance']; @endphp
-                                                    <tr>
+                                                    <tr class="transaction-row"> 
                                                         <td>{{ \Carbon\Carbon::parse($trans['transaction']->date)->format('d-m-Y') }}</td>
                                                         <td>{{ $trans['transaction']->description ?? '-' }}</td>
                                                         <td class="text-end">{{ number_format($trans['transaction']->debit, 0, ',', '.') }}</td>
                                                         <td class="text-end">{{ number_format($trans['transaction']->credit, 0, ',', '.') }}</td>
                                                         <td class="text-end">{{ number_format($runningBalance, 0, ',', '.') }}</td>
                                                         <td class="text-center">
-                                                            @if($trans['student_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['student_receivable']->student_receivable_details->isNotEmpty())
-                                                                <button class="btn btn-sm btn-info" type="button" data-bs-toggle="collapse" data-bs-target="#paymentDetails{{ $trans['transaction']->id }}">Lihat Detail</button>
-                                                            @elseif($trans['teacher_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['teacher_receivable']->teacher_receivable_details->isNotEmpty())
-                                                                <button class="btn btn-sm btn-info" type="button" data-bs-toggle="collapse" data-bs-target="#paymentTeacherDetails{{ $trans['transaction']->id }}">Lihat Detail</button>
-                                                            @elseif($trans['employee_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['employee_receivable']->employee_receivable_details->isNotEmpty())
-                                                                <button class="btn btn-sm btn-info" type="button" data-bs-toggle="collapse" data-bs-target="#paymentEmployeeDetails{{ $trans['transaction']->id }}">Lihat Detail</button>
+                                                            @php
+                                                                $details = null;
+                                                                
+                                                                if ($trans['student_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['student_receivable']->student_receivable_details->isNotEmpty()) {
+                                                                    $details = [
+                                                                        'type' => 'Siswa',
+                                                                        'name' => $trans['student_receivable']->student->name ?? 'N/A',
+                                                                        'data' => $trans['student_receivable']->student_receivable_details->toArray(),
+                                                                    ];
+                                                                } elseif ($trans['teacher_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['teacher_receivable']->teacher_receivable_details->isNotEmpty()) {
+                                                                    $details = [
+                                                                        'type' => 'Guru',
+                                                                        'name' => $trans['teacher_receivable']->teacher->name ?? 'N/A',
+                                                                        'data' => $trans['teacher_receivable']->teacher_receivable_details->toArray(),
+                                                                    ];
+                                                                } elseif ($trans['employee_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['employee_receivable']->employee_receivable_details->isNotEmpty()) {
+                                                                    $details = [
+                                                                        'type' => 'Karyawan',
+                                                                        'name' => $trans['employee_receivable']->employee->name ?? 'N/A',
+                                                                        'data' => $trans['employee_receivable']->employee_receivable_details->toArray(),
+                                                                    ];
+                                                                }
+                                                            @endphp
+
+                                                            @if($details)
+                                                                <button class="btn btn-sm btn-info detail-modal-btn" 
+                                                                        type="button" 
+                                                                        data-bs-toggle="modal" 
+                                                                        data-bs-target="#transactionDetailModal"
+                                                                        data-transaction-details="{{ json_encode($details) }}">
+                                                                    Lihat Detail
+                                                                </button>
                                                             @endif
                                                         </td>
                                                     </tr>
-                                                    @if($trans['student_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['student_receivable']->student_receivable_details->isNotEmpty())
-                                                        <tr class="collapse" id="paymentDetails{{ $trans['transaction']->id }}">
-                                                            <td colspan="6">
-                                                                <table class="table table-bordered">
-                                                                    <thead>
-                                                                        <tr>
-                                                                            <th scope="col">Tanggal Pembayaran</th>
-                                                                            <th scope="col">Nama Siswa</th>
-                                                                            <th scope="col">Deskripsi</th>
-                                                                            <th scope="col" class="text-end">Jumlah Pembayaran</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody>
-                                                                        <tr>
-                                                                        @foreach($trans['student_receivable']->student_receivable_details as $detail)
-                                                                            <tr>
-                                                                                <td>{{ \Carbon\Carbon::parse($detail->period)->format('d-m-Y') }}</td>
-                                                                                <td>{{ $trans['student_receivable']->student->name }}</td>
-                                                                                <td>{{ $detail->description }}</td>
-                                                                                <td class="text-end">{{ number_format($detail->amount, 0, ',', '.') }}</td>
-                                                                            </tr>
-                                                                        @endforeach
-                                                                        </tr>
-                                                                    </tbody>
-                                                                </table>
-                                                            </td>
-                                                        </tr>
-                                                    @endif
-                                                    @if($trans['teacher_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['teacher_receivable']->teacher_receivable_details->isNotEmpty())
-                                                        <tr class="collapse" id="paymentTeacherDetails{{ $trans['transaction']->id }}">
-                                                            <td colspan="6">
-                                                                <table class="table table-bordered">
-                                                                    <thead>
-                                                                        <tr>
-                                                                            <th scope="col">Tanggal Pembayaran</th>
-                                                                            <th scope="col">Nama Guru</th>
-                                                                            <th scope="col">Deskripsi</th>
-                                                                            <th scope="col" class="text-end">Jumlah Pembayaran</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody>
-                                                                        <tr>
-                                                                        @foreach($trans['teacher_receivable']->teacher_receivable_details as $detail)
-                                                                            <tr>
-                                                                                <td>{{ \Carbon\Carbon::parse($detail->period)->format('d-m-Y') }}</td>
-                                                                                <td>{{ $trans['teacher_receivable']->teacher->name }}</td>
-                                                                                <td>{{ $detail->description }}</td>
-                                                                                <td class="text-end">{{ number_format($detail->amount, 0, ',', '.') }}</td>
-                                                                            </tr>
-                                                                        @endforeach
-                                                                        </tr>
-                                                                    </tbody>
-                                                                </table>
-                                                            </td>
-                                                        </tr>
-                                                    @endif
-                                                    @if($trans['employee_receivable'] && $trans['transaction']->credit > 0 && Str::startsWith($trans['transaction']->account->code, '1-12') && $trans['employee_receivable']->employee_receivable_details->isNotEmpty())
-                                                        <tr class="collapse" id="paymentEmployeeDetails{{ $trans['transaction']->id }}">
-                                                            <td colspan="6">
-                                                                <table class="table table-bordered">
-                                                                    <thead>
-                                                                        <tr>
-                                                                            <th scope="col">Tanggal Pembayaran</th>
-                                                                            <th scope="col">Nama Karyawan</th>
-                                                                            <th scope="col">Deskripsi</th>
-                                                                            <th scope="col">Jumlah Pembayaran</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody>
-                                                                        <tr>
-                                                                        @foreach($trans['employee_receivable']->employee_receivable_details as $detail)
-                                                                            <tr>
-                                                                                <td>{{ \Carbon\Carbon::parse($detail->period)->format('d-m-Y') }}</td>
-                                                                                <td>{{ $trans['employee_receivable']->employee->name }}</td>
-                                                                                <td>{{ $detail->description }}</td>
-                                                                                <td class="text-end">{{ number_format($detail->amount, 0, ',', '.') }}</td>
-                                                                            </tr>
-                                                                        @endforeach
-                                                                        </tr>
-                                                                    </tbody>
-                                                                </table>
-                                                            </td>
-                                                        </tr>
-                                                    @endif
                                                 @endforeach
-                                                <tr>
-                                                    <td class="fw-bold" colspan="4">Saldo Akhir</td>
-                                                    <td class="text-end fw-bold">{{ number_format($item['closing_balance'], 0, ',', '.') }}</td>
-                                                    <td></td>
-                                                </tr>
                                             </tbody>
+                                            <tfoot class="fw-bold bg-light">
+                                                <tr>
+                                                    <td colspan="4">Saldo Akhir</td>
+                                                    <td class="text-end">{{ number_format($item['closing_balance'], 0, ',', '.') }}</td>
+                                                    <td></td> 
+                                                </tr>
+                                            </tfoot>
                                         </table>
                                     </div>
                                 </div>
                             </div>
-                            <!-- Row end -->                        
                         </div>
                     </div>
                     @endforeach
                 @endforeach
             </div>
         </div>
-        <!-- Row end -->
     </div>
-    <!-- App body ends -->
+
+    <div class="modal fade" id="transactionDetailModal" tabindex="-1" aria-labelledby="transactionDetailModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="transactionDetailModalLabel">Detail Transaksi Penerimaan</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p><strong>Pihak Terkait: </strong><span id="detailRecipientName"></span> (<span id="detailRecipientType"></span>)</p>
+                    <div id="detailContentTable" class="table-responsive">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 @endsection
 @section('js')
+
     <script>
+        function formatRupiah(number) {
+            return new Intl.NumberFormat('id-ID', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(number);
+        }
+
         $(document).ready(function() {
             $('#accountType').select2();
-			$('#accountParent').select2();
+            $('#accountParent').select2();
             if (@json(auth()->user()->role) !== 'SchoolAdmin') {
-				$('#schoolFilter').select2();
-			}
-            let accountType = @json($accountType);
-			let singleAccount = @json($singleAccount);
-			if (accountType) {
-				getAccount(accountType, singleAccount);
-			}
-			$(document).on('change', '#accountType', function() {
-				getAccount($(this).val(), null);
-				
-			})
+                $('#schoolFilter').select2();
+            }
 
-			function getAccount(account, single) {
-				const school = $('#schoolFilter').val();
-				const accountType = account;
-				if (accountType) {
-					$.ajax({
-						type:'POST',
-						url:'/transactions/account-parent',
-						data: {school, accountType},
-						dataType: 'json',
-						headers: {'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')},
-						success:function(data){
-							let options = '<option value="">Pilih Akun</option>';
-							$.each(data, function(key, value) {
-								if (single && single.id === value['id']) {
-									options += '<option value=' + value['id'] + ' selected>' + value['code'] + '-' + value['name'] + '</option>';
-								}
-								options += '<option value=' + value['id'] + '>' + value['code'] + '-' + value['name'] + '</option>';
-							});
-							$('#accountParent').empty();
-							$('#accountParent').append(options);
-							
-						}
-					});
-				}
-			}
-        })
+            let accountType = @json($accountType);
+            let singleAccount = @json($singleAccount);
+            if (accountType) {
+                getAccount(accountType, singleAccount);
+            }
+            $(document).on('change', '#accountType', function() {
+                getAccount($(this).val(), null);
+            });
+
+            function getAccount(account, single) {
+                const school = $('#schoolFilter').val();
+                const accountType = account;
+                if (accountType) {
+                    $.ajax({
+                        type:'POST',
+                        url:'/transactions/account-parent',
+                        data: {school, accountType},
+                        dataType: 'json',
+                        headers: {'X-CSRF-TOKEN': $('meta[name="csrf-csrf-token"]').attr('content')},
+                        success:function(data){
+                            let options = '<option value="">Pilih Akun</option>';
+                            $.each(data, function(key, value) {
+                                if (single && single.id === value['id']) {
+                                    options += '<option value=' + value['id'] + ' selected>' + value['code'] + '-' + value['name'] + '</option>';
+                                }
+                                options += '<option value=' + value['id'] + '>' + value['code'] + '-' + value['name'] + '</option>';
+                            });
+                            $('#accountParent').empty();
+                            $('#accountParent').append(options);
+                        }
+                    });
+                }
+            }
+            
+            $('[id^="ledgerTable_"]').each(function() {
+                $.fn.dataTable.ext.errMode = 'throw'; 
+
+                try {
+                    $(this).DataTable({
+                        "paging": true,
+                        "searching": true,
+                        "info": true,
+                        "ordering": false,
+                        "responsive": true,
+                        "pageLength": 10
+                    });
+                } catch (e) {
+                    console.error("Error initializing DataTable for table:", this.id, e);
+                }
+            });
+
+            const detailModal = document.getElementById('transactionDetailModal');
+            if (detailModal) {
+                detailModal.addEventListener('show.bs.modal', function (event) {
+                    const button = event.relatedTarget;
+                    const detailJson = button.getAttribute('data-transaction-details');
+                    
+                    if (!detailJson) {
+                        console.error("Data detail transaksi tidak ditemukan.");
+                        return;
+                    }
+
+                    try {
+                        const details = JSON.parse(detailJson);
+                        
+                        $('#detailRecipientName').text(details.name);
+                        $('#detailRecipientType').text(details.type);
+
+                        let tableHtml = `
+                            <table class="table table-bordered table-striped w-100">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Tanggal Pembayaran/Periode</th>
+                                        <th scope="col">Deskripsi</th>
+                                        <th scope="col" class="text-end">Jumlah Pembayaran</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                        `;
+                        
+                        details.data.forEach(item => {
+                            tableHtml += `
+                                <tr>
+                                    <td>${item.period ? new Date(item.period).toLocaleDateString('id-ID') : '-'}</td>
+                                    <td>${item.description || '-'}</td>
+                                    <td class="text-end">Rp ${formatRupiah(item.amount)}</td>
+                                </tr>
+                            `;
+                        });
+
+                        tableHtml += `
+                                </tbody>
+                            </table>
+                        `;
+                        
+                        $('#detailContentTable').html(tableHtml);
+
+                    } catch (e) {
+                        console.error("Gagal memparsing data JSON:", e);
+                        $('#detailContentTable').html('<p class="text-danger">Gagal memuat detail transaksi.</p>');
+                    }
+                });
+            }
+        });
     </script>
 @endsection

@@ -46,9 +46,15 @@
 										<label for="accountFilter" class="form-label">Akun</label>
 										<select name="account" class="form-select" id="accountFilter">
 											<option value="">Pilih Akun</option>
-											@foreach (\App\Models\Account::where('account_type', 'Aset Tetap')->where('name', 'not like', '%akumulasi%')->get() as $key => $accountData)
-												<option value="{{ $accountData->id }}" {{ $account == $accountData->id ? 'selected' : '' }}>{{ $accountData->code }} - {{ $accountData->name }}</option>
-											@endforeach
+											@if(auth()->user()->role == 'SchoolAdmin')
+												@foreach (\App\Models\Account::where('account_type', 'Aset Tetap')->where('name', 'not like', '%akumulasi%')->where('school_id', '=', auth()->user()->school_id)->get() as $key => $accountData)
+													<option value="{{ $accountData->id }}" {{ $account == $accountData->id ? 'selected' : '' }}>{{ $accountData->code }} - {{ $accountData->name }}</option>
+												@endforeach
+											@else
+												@foreach (\App\Models\Account::where('account_type', 'Aset Tetap')->where('name', 'not like', '%akumulasi%')->get() as $key => $accountData)
+													<option value="{{ $accountData->id }}" {{ $account == $accountData->id ? 'selected' : '' }}>{{ $accountData->code }} - {{ $accountData->name }}</option>
+												@endforeach
+											@endif
 										</select>
 									</div>
 								</div>
@@ -82,8 +88,8 @@
 				<div class="card">
 					<div class="card-header">
 						<div class="d-flex justify-content-between align-items-center">
-							<h5 class="card-title">Daftar Aset Tetap</h5>
-                            @if(auth()->user()->role != 'AdminMonitor')
+							<h5 class="card-title">Daftar Penyusutan Aset Tetap</h5>
+                            @if(!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']))
                                 <a href="{{ auth()->user()->role == 'SuperAdmin' ? route('fixed-assets.create') : route('school-fixed-assets.create', $school) }}" class="btn btn-primary" title="Tambah Aset Tetap">
 									<span class="d-lg-block d-none">Tambah Aset Tetap</span>
 									<span class="d-sm-block d-lg-none">
@@ -113,12 +119,12 @@
                                         <th scope="col">Nama Aset</th>
                                         <th scope="col">Akun</th>
                                         <th scope="col">Tanggal Perolehan</th>
-                                        <th scope="col" class="text-end">Biaya Perolehan</th>
+                                        <!--<th scope="col" class="text-end">Biaya Perolehan</th>-->
                                         <th scope="col" class="text-end">Umur Manfaat (Tahun)</th>
                                         <th scope="col" class="text-end">Persentase Penyusutan (%)</th>
-                                        <th scope="col" class="text-end">Akumulasi Penyusutan</th>
-                                        <th scope="col" class="text-end">Nilai Buku</th>
-                                        @if (auth()->user()->role != 'AdminMonitor')<th></th>@endif
+                                        <!--<th scope="col" class="text-end">Akumulasi Penyusutan</th>-->
+                                        <!--<th scope="col" class="text-end">Nilai Buku</th>-->
+                                        @if (!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']))<th></th>@endif
 									</tr>
 								</thead>
 								<tbody>
@@ -133,12 +139,12 @@
 											</td>
 											<td>{{ $fixedAsset->account->code }} - {{ $fixedAsset->account->name }}</td>
 											<td>{{ \Carbon\Carbon::parse($fixedAsset->acquisition_date)->format('d-m-Y') }}</td>
-											<td class="text-end">{{ number_format($fixedAsset->acquisition_cost, 0, ',', '.') }}</td>
+											<!--<td class="text-end">{{ number_format($fixedAsset->acquisition_cost, 0, ',', '.') }}</td>-->
 											<td class="text-end">{{ $fixedAsset->useful_life }}</td>
 											<td class="text-end">{{ number_format($fixedAsset->depreciation_percentage, 2, ',', '.') }}</td>
-											<td class="text-end">{{ number_format($fixedAsset->accumulated_depriciation, 0, ',', '.') }}</td>
-											<td class="text-end">{{ number_format($fixedAsset->acquisition_cost - $fixedAsset->accumulated_depriciation, 0, ',', '.') }}</td>
-											@if (auth() ->user()->role != 'AdminMonitor')
+											<!--<td class="text-end">{{ number_format($fixedAsset->accumulated_depriciation, 0, ',', '.') }}</td>-->
+											<!--<td class="text-end">{{ number_format($fixedAsset->acquisition_cost - $fixedAsset->accumulated_depriciation, 0, ',', '.') }}</td>-->
+											@if (!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']))
 												<td class="text-center">
 													@if($fixedAsset->useful_life != $fixedAsset->depreciations()->count())
 														<a href="{{ route('school-fixed-assets.depreciate', [$fixedAsset->school, $fixedAsset]) }}" class="btn btn-sm btn-success">Susutkan</a>
@@ -153,15 +159,16 @@
 											@endif
                                         </tr>
 										<tr class="collapse" id="details{{ $fixedAsset->id }}">
-                                            <td colspan="{{auth()->user()->role != 'AdminMonitor' ? '7' : '6' }}">
+                                            <td colspan="{{!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']) ? '7' : '6' }}">
                                                 <table class="table table-bordered">
                                                     <thead>
                                                         <tr>
                                                             <th scope="col">Tanggal Penyusutan</th>
                                                             <th scope="col">Deskripsi</th>
-                                                            <th scope="col" class="text-end">Nilai Buku Awal</th>
-                                                            <th scope="col" class="text-end">Jumlah Penyusutan</th>
-                                                            <th scope="col" class="text-end">Nilai Buku Akhir</th>
+                                                            <th scope="col" class="text-end">Persentase Penyusutan (%)</th>
+                                                            <!-- <th scope="col" class="text-end">Nilai Buku Awal</th> -->
+                                                            <!-- <th scope="col" class="text-end">Jumlah Penyusutan</th> -->
+                                                            <!-- <th scope="col" class="text-end">Nilai Buku Akhir</th> -->
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -170,9 +177,10 @@
                                                             <tr>
                                                                 <td>{{ \Carbon\Carbon::parse($detail->date)->format('d-m-Y') }}</td>
                                                                 <td>{{ $detail->description }}</td>
-                                                                <td class="text-end">{{ number_format($detail->balance + $detail->amount, 0, ',', '.') }}</td>
-                                                                <td class="text-end">{{ number_format($detail->amount, 0, ',', '.') }}</td>
-                                                                <td class="text-end">{{ number_format($detail->balance, 0, ',', '.') }}</td>
+                                                                <td class="text-end">{{ number_format($detail->amount, 2, ',', '.') }}</td>
+                                                                <!-- <td class="text-end">{{ number_format($detail->balance + $detail->amount, 0, ',', '.') }}</td> -->
+                                                                <!-- <td class="text-end">{{ number_format($detail->amount, 0, ',', '.') }}</td> -->
+                                                                <!-- <td class="text-end">{{ number_format($detail->balance, 0, ',', '.') }}</td> -->
                                                             </tr>
 														@empty
 															<tr>
@@ -186,7 +194,7 @@
                                         </tr>
 									@empty
 										<tr>
-											<td colspan="{{ auth()->user()->role != 'AdminMonitor' ? '10' : '9' }}">Belum ada aset tetap</td>
+											<td colspan="{{ !in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']) ? '10' : '9' }}">Belum ada aset tetap</td>
 										</tr>										
 									@endempty
                                 </tbody>

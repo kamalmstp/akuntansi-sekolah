@@ -31,9 +31,9 @@
 					<div class="card-body">
                         <p><strong>Siswa:</strong> {{ $receivable->student->name }} ({{ $receivable->student->student_id_number }})</p>
                         <p><strong>Akun:</strong> {{ $receivable->account->name }} ({{ $receivable->account->code }})</p>
-                        <p><strong>Jumlah Piutang:</strong> {{ number_format($receivable->amount, 0, ',', '.') }}</p>
+                        <p><strong>Jumlah Piutang:</strong> {{ number_format($receivable->total_payable, 0, ',', '.') }}</p>
                         <p><strong>Terbayar:</strong> {{ number_format($receivable->paid_amount, 0, ',', '.') }}</p>
-                        <p class="mb-4"><strong>Sisa:</strong> {{ number_format($receivable->amount - $receivable->paid_amount, 0, ',', '.') }}</p>
+                        <p class="mb-4"><strong>Sisa:</strong> {{ number_format($receivable->total_payable - $receivable->paid_amount, 0, ',', '.') }}</p>
                         @if ($errors->has('amount'))
                         <div class="row gx-3">
                             <div class="col-sm-6 col-12">
@@ -90,7 +90,7 @@
                                                 <!-- Form group start -->
                                                 <div class="mb-3">
                                                     <label for="amount" class="form-label">Jumlah Pembayaran</label>
-                                                    <input type="text" class="form-control angka @error('amount') is-invalid @enderror" id="amount" name="amount" value="{{ old('amount') }}">
+                                                    <input type="text" class="form-control angka @error('amount') is-invalid @enderror" id="amount" name="amount" value="{{ old('amount', $receivable->total_payable - $receivable->paid_amount) }}">
                                                     @error('amount')
                                                         <div class="invalid-feedback">{{ $message }}</div>
                                                     @enderror
@@ -131,7 +131,6 @@
 
 	</div>
 	<!-- App body ends -->
-</div>
 @endsection
 @section('js')
     <script>

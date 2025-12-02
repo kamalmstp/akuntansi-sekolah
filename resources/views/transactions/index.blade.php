@@ -45,9 +45,15 @@
 										<label for="accountType" class="form-label">Tipe Akun</label>
 										<select name="account_type" class="form-select" id="accountType">
 											<option value="">Pilih Tipe Akun</option>
-											@foreach (\App\Models\Account::whereNull('parent_id')->pluck('name', 'id') as $key => $type)
-												<option value="{{ $type }}" {{ $accountType == $type ? 'selected' : '' }}>{{ $type }}</option>
-											@endforeach
+											@if(auth()->user()->role == 'SchoolAdmin')
+												@foreach (\App\Models\Account::whereNull('parent_id')->where('school_id', '=', auth()->user()->school_id)->pluck('name', 'id') as $key => $type)
+													<option value="{{ $type }}" {{ $accountType == $type ? 'selected' : '' }}>{{ $type }}</option>
+												@endforeach
+											@else
+												@foreach (\App\Models\Account::whereNull('parent_id')->pluck('name', 'id') as $key => $type)
+													<option value="{{ $type }}" {{ $accountType == $type ? 'selected' : '' }}>{{ $type }}</option>
+												@endforeach
+											@endif
 										</select>
 									</div>
 								</div>
@@ -96,7 +102,7 @@
 					<div class="card-header">
 						<div class="d-flex justify-content-between align-items-center">
 							<h5 class="card-title">Daftar Transaksi</h5>
-                            @if(auth()->user()->role != 'AdminMonitor')
+                            @if(!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']))
                                 <a href="{{ auth()->user()->role == 'SuperAdmin' ? route('transactions.create') : route('school-transactions.create', $school) }}" class="btn btn-primary" title="Tambah Transaksi">
 									<span class="d-lg-block d-none">Tambah Transaksi</span>
 									<span class="d-sm-block d-lg-none">
@@ -122,26 +128,28 @@
 								<thead>
 									<tr>
 										<th scope="col">No</th>
+										<th scope="col">No Dokumen</th>
 										<th scope="col">Tanggal</th>
-                                        <th scope="col">Sekolah</th>
+                                        <!-- <th scope="col">Sekolah</th> -->
                                         <th scope="col">Akun</th>
                                         <th scope="col">Deskripsi</th>
                                         <th scope="col" class="text-end">Pemasukan</th>
                                         <th scope="col" class="text-end">Pengeluaran</th>
-                                        @if (auth()->user()->role === 'SchoolAdmin') <th scope="col"></th> @endif
+                                        @if (auth()->user()->role !== 'AdminMonitor') <th scope="col"></th> @endif
 									</tr>
 								</thead>
 								<tbody>
 									@forelse($transactions as $index => $transaction)
                                         <tr>
 											<td>{{ $transactions->currentPage() * 10 - (9 - $index) }}</td>
+                                            <td>{{ $transaction->doc_number ?? '-' }}</td>
                                             <td>{{ \Carbon\Carbon::parse($transaction->date)->format('d-m-Y') }}</td>
-                                            <td>{{ $transaction->school->name }}</td>
+                                            <!-- <td>{{ $transaction->school->name }}</td> -->
                                             <td>{{ $transaction->account->code }} - {{ $transaction->account->name }}</td>
                                             <td>{{ $transaction->description ?? '-' }}</td>
                                             <td class="text-end">{{ number_format($transaction->debit, 0, ',', '.') }}</td>
                                             <td class="text-end">{{ number_format($transaction->credit, 0, ',', '.') }}</td>
-                                            @if (auth()->user()->role != 'AdminMonitor')
+                                            @if (!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']))
                                                 <td class="text-center">
                                                     <a href="{{ route('school-transactions.edit', [$transaction->school, $transaction]) }}" class="btn btn-sm btn-outline-primary">Edit</a>
                                                     <form action="{{ route('school-transactions.destroy', [$transaction->school, $transaction]) }}" method="POST" style="display:inline;">
@@ -154,7 +162,7 @@
                                         </tr>
 									@empty
 										<tr>
-											<td colspan="7">Belum ada transaksi</td>
+											<td colspan="{{ !in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']) ? '9' : '8' }}">Belum ada transaksi</td>
 										</tr>										
 									@endempty
                                 </tbody>

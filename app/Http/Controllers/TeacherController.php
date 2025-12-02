@@ -25,39 +25,35 @@ class TeacherController extends Controller
     public function index(Request $request, School $school)
     {
         $user = auth()->user();
-        $teacherNumber = $request->get('nik');
-        $teacherName = $request->get('name');
 
         if ($user->school_id !== $school->id) {
             abort(403, 'Unauthorized access to this school.');
         }
 
-        if (auth()->user()->role != 'SchoolAdmin') {
-            $schoolId = $request->get('school');
-            $teachers = Teacher::with('school')
-                ->when($schoolId, function($q) use ($schoolId) {
-                    $q->where('school_id', $schoolId);
-                })
-                ->when($teacherNumber, function ($q) use ($teacherNumber) {
-                    $q->where('teacher_id_number', 'like', $teacherNumber . '%');
-                })
-                ->when($teacherName, function ($q) use ($teacherName) {
-                    $q->where('name', 'like', '%' . $teacherName . '%');
-                })
-                ->paginate(10)->withQueryString();
-            return view('teachers.index', compact('teachers', 'school', 'teacherNumber', 'teacherName', 'schoolId'));
+        $teacherNumber = $request->get('nik');
+        $teacherName   = $request->get('name');
+        $schoolId      = $request->get('school');
+
+        $query = Teacher::query();
+
+        // hak akses role
+        if ($user->role !== 'SchoolAdmin') {
+            $query->with('school')
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId));
+        } else {
+            $query->where('school_id', $school->id);
         }
 
-        $teachers = Teacher::where('school_id', $school->id)
-            ->when($teacherNumber, function ($q) use ($teacherNumber) {
-                $q->where('teacher_id_number', 'like', $teacherNumber . '%');
-            })
-            ->when($teacherName, function ($q) use ($teacherName) {
-                $q->where('name', 'like', '%' . $teacherName . '%');
-            })
-            ->paginate(10)->withQueryString();
-        return view('teachers.index', compact('teachers', 'school', 'teacherNumber', 'teacherName'));
+        // tambahan filter
+        $query->when($teacherNumber, fn($q) => $q->where('teacher_id_number', 'like', $teacherNumber . '%'))
+            ->when($teacherName, fn($q) => $q->where('name', 'like', '%' . $teacherName . '%'));
+
+        // pagination
+        $teachers = $query->paginate(10)->withQueryString();
+
+        return view('teachers.index', compact('teachers', 'school', 'teacherNumber', 'teacherName', 'schoolId'));
     }
+
 
     /**
      * Show the form for creating a new teacher.
@@ -84,6 +80,12 @@ class TeacherController extends Controller
 
         $rules = [
             'teacher_id_number' => 'required|string|max:20|unique:teachers',
+            'nik' => 'required|integer|digits:16',
+            'education' => 'required|string',
+            'tmt' => 'required|integer',
+            'work_period' => 'required|string',
+            'certification' => 'required|string',
+            'employment_status' => 'required|string',
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:teachers',
             'phone' => 'required|max:13',
@@ -94,6 +96,15 @@ class TeacherController extends Controller
             'teacher_id_number.required' => 'NIK wajib diisi',
             'teacher_id_number.max' => 'NIK maksimal 20 digit',
             'teacher_id_number.unique' => 'NIK sudah digunakan',
+            'nik.required' => 'NIK KTP wajib diisi',
+            'nik.integer' => 'NIK KTP harus berupa angka',
+            'nik.digits' => 'NIK KTP terdiri dari 16 angka',
+            'education.required' => 'Pendidikan terakhir wajib diisi',
+            'tmt.required' => 'TMT wajib diisi',
+            'tmt.integer' => 'TMT harus berupa angka',
+            'work_period.required' => 'Masa kerja wajib diisi',
+            'certification.required' => 'Sertifikasi wajib diisi',
+            'employment_status.required' => 'Status kepegawaian wajib diisi',
             'name.required' => 'Nama guru wajib diisi',
             'email.required' => 'Email guru wajib diisi',
             'email.email' => 'Format email tidak valid',
@@ -102,9 +113,9 @@ class TeacherController extends Controller
             'phone.max' => 'Telepon guru maksimal 13 angka',
         ];
 
-        if (auth()->user()->role == 'SuperAdmin' && isset($request->school_id)) {
+        if (auth()->user()->role == 'SuperAdmin' && !isset($request->school_id)) {
             $rules['school_id'] = 'required';
-            $messages['school_id.reuired'] = 'Pilih sekolah';
+            $messages['school_id.required'] = 'Pilih sekolah';
         }
 
         $validator = Validator::make($request->all(), $rules, $messages);
@@ -116,9 +127,16 @@ class TeacherController extends Controller
         Teacher::create([
             'school_id' => auth()->user()->role == 'SuperAdmin' ? $request->school_id : $school->id,
             'teacher_id_number' => $request->teacher_id_number,
+            'nik' => $request->nik,
+            'education' => $request->education,
+            'tmt' => $request->tmt,
+            'work_period' => $request->work_period,
+            'certification' => $request->certification,
+            'employment_status' => $request->employment_status,
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
+            'address' => $request->address,
             'is_active' => $request->is_active ?? true,
         ]);
 
@@ -157,6 +175,12 @@ class TeacherController extends Controller
 
         $validator = Validator::make($request->all(), [
             'teacher_id_number' => 'required|string|max:20|unique:teachers,teacher_id_number,' . $teacher->id,
+            'nik' => 'required|integer|digits:16',
+            'education' => 'required|string',
+            'tmt' => 'required|integer',
+            'work_period' => 'required|string',
+            'certification' => 'required|string',
+            'employment_status' => 'required|string',
             'name' => 'required|string|max:255',
             'email' => 'required|email',
             'phone' => 'required|max:13',
@@ -165,6 +189,15 @@ class TeacherController extends Controller
             'teacher_id_number.required' => 'NIK wajib diisi',
             'teacher_id_number.max' => 'NIK maksimal 20 digit',
             'teacher_id_number.unique' => 'NIK sudah digunakan',
+            'nik.required' => 'NIK KTP wajib diisi',
+            'nik.integer' => 'NIK KTP harus berupa angka',
+            'nik.digits' => 'NIK KTP terdiri dari 16 angka',
+            'education.required' => 'Pendidikan terakhir wajib diisi',
+            'tmt.required' => 'TMT wajib diisi',
+            'tmt.integer' => 'TMT harus berupa angka',
+            'work_period.required' => 'Masa kerja wajib diisi',
+            'certification.required' => 'Sertifikasi wajib diisi',
+            'employment_status.required' => 'Status kepegawaian wajib diisi',
             'name.required' => 'Nama guru wajib diisi',
             'email.required' => 'Email guru wajib diisi',
             'email.email' => 'Format email tidak valid',
@@ -178,9 +211,16 @@ class TeacherController extends Controller
 
         $teacher->update([
             'teacher_id_number' => $request->teacher_id_number,
+            'nik' => $request->nik,
+            'education' => $request->education,
+            'tmt' => $request->tmt,
+            'work_period' => $request->work_period,
+            'certification' => $request->certification,
+            'employment_status' => $request->employment_status,
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
+            'address' => $request->address,
             'is_active' => $request->is_active ?? true,
         ]);
 

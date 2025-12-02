@@ -25,39 +25,32 @@ class EmployeeController extends Controller
     public function index(Request $request, School $school)
     {
         $user = auth()->user();
-        $employeeNumber = $request->get('nik');
-        $employeeName = $request->get('name');
 
         if ($user->school_id !== $school->id) {
             abort(403, 'Unauthorized access to this school.');
         }
 
-        if (auth()->user()->role != 'SchoolAdmin') {
-            $schoolId = $request->get('school');
-            $employees = Employee::with('school')
-                ->when($schoolId, function($q) use ($schoolId) {
-                    $q->where('school_id', $schoolId);
-                })
-                ->when($employeeNumber, function ($q) use ($employeeNumber) {
-                    $q->where('employee_id_number', 'like', $employeeNumber . '%');
-                })
-                ->when($employeeName, function ($q) use ($employeeName) {
-                    $q->where('name', 'like', '%' . $employeeName . '%');
-                })
-                ->paginate(10)->withQueryString();
-            return view('employees.index', compact('employees', 'school', 'employeeNumber', 'employeeName', 'schoolId'));
+        $employeeNumber = $request->get('nik');
+        $employeeName   = $request->get('name');
+        $schoolId       = $request->get('school');
+
+        $query = Employee::query();
+
+        if ($user->role !== 'SchoolAdmin') {
+            $query->with('school')
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId));
+        } else {
+            $query->where('school_id', $school->id);
         }
 
-        $employees = Employee::where('school_id', $school->id)
-            ->when($employeeNumber, function ($q) use ($employeeNumber) {
-                $q->where('employee_id_number', 'like', $employeeNumber . '%');
-            })
-            ->when($employeeName, function ($q) use ($employeeName) {
-                $q->where('name', 'like', '%' . $employeeName . '%');
-            })
-            ->paginate(10)->withQueryString();
-        return view('employees.index', compact('employees', 'school', 'employeeNumber', 'employeeName'));
+        $query->when($employeeNumber, fn($q) => $q->where('employee_id_number', 'like', $employeeNumber . '%'))
+            ->when($employeeName, fn($q) => $q->where('name', 'like', '%' . $employeeName . '%'));
+
+        $employees = $query->paginate(10)->withQueryString();
+
+        return view('employees.index', compact('employees', 'school', 'employeeNumber', 'employeeName', 'schoolId'));
     }
+
 
     /**
      * Show the form for creating a new employee.
@@ -84,6 +77,12 @@ class EmployeeController extends Controller
 
         $rules = [
             'employee_id_number' => 'required|string|max:20|unique:employees',
+            'nik' => 'required|integer|digits:16',
+            'education' => 'required|string',
+            'tmt' => 'required|integer',
+            'work_period' => 'required|string',
+            'certification' => 'required|string',
+            'employment_status' => 'required|string',
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:employees',
             'phone' => 'required|max:13',
@@ -94,6 +93,15 @@ class EmployeeController extends Controller
             'employee_id_number.required' => 'NIK wajib diisi',
             'employee_id_number.max' => 'NIK maksimal 20 digit',
             'employee_id_number.unique' => 'NIK sudah digunakan',
+            'nik.required' => 'NIK KTP wajib diisi',
+            'nik.integer' => 'NIK KTP harus berupa angka',
+            'nik.digits' => 'NIK KTP terdiri dari 16 angka',
+            'education.required' => 'Pendidikan terakhir wajib diisi',
+            'tmt.required' => 'TMT wajib diisi',
+            'tmt.integer' => 'TMT harus berupa angka',
+            'work_period.required' => 'Masa kerja wajib diisi',
+            'certification.required' => 'Sertifikasi wajib diisi',
+            'employment_status.required' => 'Status kepegawaian wajib diisi',
             'name.required' => 'Nama karyawan wajib diisi',
             'email.required' => 'Email karyawan wajib diisi',
             'email.email' => 'Format email tidak valid',
@@ -102,9 +110,9 @@ class EmployeeController extends Controller
             'phone.max' => 'Telepon karyawan maksimal 13 angka',
         ];
 
-        if (auth()->user()->role == 'SuperAdmin' && isset($request->school_id)) {
+        if (auth()->user()->role == 'SuperAdmin' && !isset($request->school_id)) {
             $rules['school_id'] = 'required';
-            $messages['school_id.reuired'] = 'Pilih sekolah';
+            $messages['school_id.required'] = 'Pilih sekolah';
         }
 
         $validator = Validator::make($request->all(), $rules, $messages);
@@ -116,9 +124,16 @@ class EmployeeController extends Controller
         Employee::create([
             'school_id' => auth()->user()->role == 'SuperAdmin' ? $request->school_id : $school->id,
             'employee_id_number' => $request->employee_id_number,
+            'nik' => $request->nik,
+            'education' => $request->education,
+            'tmt' => $request->tmt,
+            'work_period' => $request->work_period,
+            'certification' => $request->certification,
+            'employment_status' => $request->employment_status,
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
+            'address' => $request->address,
             'is_active' => $request->is_active ?? true,
         ]);
 
@@ -157,6 +172,12 @@ class EmployeeController extends Controller
 
         $validator = Validator::make($request->all(), [
             'employee_id_number' => 'required|string|max:20|unique:employees,employee_id_number,' . $employee->id,
+            'nik' => 'required|integer|digits:16',
+            'education' => 'required|string',
+            'tmt' => 'required|integer',
+            'work_period' => 'required|string',
+            'certification' => 'required|string',
+            'employment_status' => 'required|string',
             'name' => 'required|string|max:255',
             'email' => 'required|email',
             'phone' => 'required|max:13',
@@ -165,6 +186,15 @@ class EmployeeController extends Controller
             'employee_id_number.required' => 'NIK wajib diisi',
             'employee_id_number.max' => 'NIK maksimal 20 digit',
             'employee_id_number.unique' => 'NIK sudah digunakan',
+            'nik.required' => 'NIK KTP wajib diisi',
+            'nik.integer' => 'NIK KTP harus berupa angka',
+            'nik.digits' => 'NIK KTP terdiri dari 16 angka',
+            'education.required' => 'Pendidikan terakhir wajib diisi',
+            'tmt.required' => 'TMT wajib diisi',
+            'tmt.integer' => 'TMT harus berupa angka',
+            'work_period.required' => 'Masa kerja wajib diisi',
+            'certification.required' => 'Sertifikasi wajib diisi',
+            'employment_status.required' => 'Status kepegawaian wajib diisi',
             'name.required' => 'Nama karyawan wajib diisi',
             'email.required' => 'Email karyawan wajib diisi',
             'email.email' => 'Format email tidak valid',
@@ -178,9 +208,16 @@ class EmployeeController extends Controller
 
         $employee->update([
             'employee_id_number' => $request->employee_id_number,
+            'nik' => $request->nik,
+            'education' => $request->education,
+            'tmt' => $request->tmt,
+            'work_period' => $request->work_period,
+            'certification' => $request->certification,
+            'employment_status' => $request->employment_status,
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
+            'address' => $request->address,
             'is_active' => $request->is_active ?? true,
         ]);
 

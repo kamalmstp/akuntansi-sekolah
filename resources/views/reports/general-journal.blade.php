@@ -21,6 +21,7 @@
         <div class="row gx-3">
             <div class="col-xl-12">
                 <div class="card">
+
                     <div class="card-body">
                         <!-- Row start -->
                         <form method="GET" class="mb-4">
@@ -40,21 +41,47 @@
                                 <div class="col-xl-4 col-md-6 col-12">
                                     <div class="mb-3">
                                         <label for="start_date" class="form-label">Tanggal Mulai</label>
-                                        <input type="date" class="form-control" id="start_date" name="start_date" value="{{ $startDate }}">
+                                        <input type="date" class="form-control" id="start_date" name="start_date"
+                                                min="{{ $activePeriod->start_date }}"
+                                                max="{{ $activePeriod->end_date }}"
+                                                value="{{ $startDate }}">
                                     </div>
                                 </div>
                                 <div class="col-xl-4 col-md-6 col-12">
                                     <div class="mb-3">
                                         <label for="end_date" class="form-label">Tanggal Akhir</label>
-                                        <input type="date" class="form-control" id="end_date" name="end_date" value="{{ $endDate }}">
+                                        <input type="date" class="form-control" id="end_date" name="end_date"
+                                                min="{{ $activePeriod->start_date }}"
+                                                max="{{ $activePeriod->end_date }}"
+                                                value="{{ $endDate }}">
                                     </div>
                                 </div>
                             </div>
                             <div class="row gx-3">
+                                @php
+                                    $routeName = auth()->user()->role != 'SchoolAdmin' ? 'reports.general-journal' : 'school-reports.general-journal';
+                                    $currentQuery = request()->query();
+
+                                    $routeParams = $currentQuery;
+                                    if (auth()->user()->role === 'SchoolAdmin' && $school) {
+                                        $routeParams = array_merge(['school' => $school->id], $currentQuery);
+                                    }
+
+                                    $pdfUrl = route($routeName, array_merge($routeParams, ['export' => 'pdf']));
+
+                                    $excelUrl = route($routeName, array_merge($routeParams, ['export' => 'excel']));
+
+                                    $resetUrl = auth()->user()->role != 'SchoolAdmin' 
+                                                ? route('reports.general-journal') 
+                                                : route('school-reports.general-journal', ['school' => $school->id ?? null]);
+                                @endphp
                                 <div class="col-xl-4 col-md-6 col-12">
                                     <button type="submit" class="btn btn-primary">Tampilkan</button>
                                     <a href="{{ auth()->user()->role != 'SchoolAdmin' ? route('reports.general-journal') : route('school-reports.general-journal', $school) }}" class="btn btn-danger">Reset</a>
-                                    <a href="{{ route('general-journal', array_merge(['school' => $school ? $school->id : request()->query('school_id')], request()->except('school_id'), ['export' => 'excel'])) }}" class="btn btn-success">Export Excel</a>
+                                    <a href="{{ $pdfUrl }}" class="btn btn-success" target="_blank">
+                                        <i class="fas fa-file-pdf"></i> Cetak PDF
+                                    </a>
+                                    <!-- <a href="{{ route('general-journal', array_merge(['school' => $school ? $school->id : request()->query('school_id')], request()->except('school_id'), ['export' => 'excel'])) }}" class="btn btn-success">Export Excel</a> -->
                                 </div>
                             </div>
                         </form>
@@ -76,10 +103,11 @@
                             <div class="row gx-3">
                                 <div class="col-12">
                                     <div class="table-responsive">
-                                        <table class="table table-striped" style="width: max-content;">
+                                        <table id="journalTable_{{ $schoolId }}" class="table table-striped" style="width: 100%;">
                                             <thead>
                                                 <tr>
                                                     <th scope="col">Tanggal</th>
+                                                    <th scope="col">No Dokumen</th>
                                                     <th scope="col">Akun</th>
                                                     <th scope="col">Deskripsi</th>
                                                     <th scope="col" class="text-end">Pemasukan</th>
@@ -90,6 +118,7 @@
                                                 @foreach($schoolTransactions as $transaction)
                                                     <tr>
                                                         <td>{{ \Carbon\Carbon::parse($transaction->date)->format('d-m-Y') }}</td>
+                                                        <td>{{ $transaction->doc_number }}</td>
                                                         <td>{{ $transaction->account->code }} - {{ $transaction->account->name }}</td>
                                                         <td>{{ $transaction->description ?? '-' }}</td>
                                                         <td class="text-end">{{ number_format($transaction->debit, 0, ',', '.') }}</td>
@@ -117,6 +146,17 @@
             if (@json(auth()->user()->role) !== 'SchoolAdmin') {
 				$('#schoolFilter').select2();
 			}
+
+            $('[id^="journalTable_"]').each(function() {
+                $(this).DataTable({
+                    "paging": true,
+                    "searching": true,
+                    "info": true,
+                    "ordering": false,
+                    "responsive": true,
+                    "pageLength": 10
+                });
+            });
         })
     </script>
 @endsection

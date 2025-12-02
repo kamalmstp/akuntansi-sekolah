@@ -69,7 +69,7 @@
 					<div class="card-header">
 						<div class="d-flex justify-content-between align-items-center">
 							<h5 class="card-title">Daftar Siswa</h5>
-							@if(auth()->user()->role != 'AdminMonitor')
+							@if(!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']))
 							<div>
                                 <a href="{{ auth()->user()->role == 'SuperAdmin' ? route('students.create') : route('school-students.create', $school) }}" class="btn btn-primary" title="Tambah Siswa">
 									<span class="d-lg-block d-none">Tambah Siswa</span>
@@ -104,12 +104,13 @@
 									<tr>
 										<th>No</th>
 										<th>NIS</th>
+										<th>NISN</th>
                                         <th>Nama</th>
                                         <th>Telepon</th>
                                         <th>Alamat</th>
                                         <th>Kelas</th>
                                         <th>Status</th>
-                                        @if(auth()->user()->role != 'AdminMonitor')<th></th>@endif
+                                        @if(!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']))<th></th>@endif
 									</tr>
 								</thead>
 								<tbody>
@@ -117,25 +118,26 @@
                                         <tr>
 											<td>{{ $students->currentPage() * 10 - (9 - $index) }}</td>
                                             <td>{{ $student->student_id_number }}</td>
+                                            <td>{{ $student->national_student_number }}</td>
                                             <td>{{ $student->name }}</td>
                                             <td>{{ $student->phone }}</td>
                                             <td>{{ $student->address }}</td>
                                             <td>{{ $student->class }}</td>
                                             <td>{{ $student->is_active ? 'Aktif' : 'Tidak Aktif' }}</td>
-											@if(auth()->user()->role != 'AdminMonitor')
+											@if(!in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']))
 												<td>
 													<a href="{{ route('school-students.edit', [$student->school, $student]) }}" class="btn btn-sm btn-outline-primary">Edit</a>
-													<form action="{{ route('school-students.destroy', [$student->school, $student]) }}" method="POST" style="display:inline;">
+													<!-- <form action="{{ route('school-students.destroy', [$student->school, $student]) }}" method="POST" style="display:inline;">
 														@csrf
 														@method('DELETE')
 														<button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Yakin ingin menghapus siswa ini?')">Hapus</button>
-													</form>
+													</form> -->
 												</td>
 											@endif
                                         </tr>
 									@empty
 										<tr>
-											<td colspan="{{ auth()->user()->role != 'AdminMonitor' ? '8' : '7'}}">Belum ada siswa</td>
+											<td colspan="{{ !in_array(auth()->user()->role, ['AdminMonitor', 'Pengawas']) ? '9' : '8'}}">Belum ada siswa</td>
 										</tr>										
 									@endempty
                                 </tbody>

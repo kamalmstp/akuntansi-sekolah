@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class School extends Model
 {
-    protected $fillable = ['name', 'address', 'email', 'phone', 'status', 'deleted_at'];
+    protected $fillable = ['name', 'city','address', 'email', 'phone', 'logo', 'kepsek', 'nopeg_kepsek', 'bendahara', 'nopeg_bendahara', 'dikdasmen', 'status', 'deleted_at'];
 
     protected static function boot()
     {
@@ -46,5 +46,10 @@ class School extends Model
     public function fixedAssets()
     {
         return $this->hasMany(FixAsset::class);
+    }
+
+    public function cashManagements()
+    {
+        return $this->hasMany(CashManagement::class);
     }
 }
